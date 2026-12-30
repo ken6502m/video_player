@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">동영상 플레이어</string>
+    <color name="ic_background">#8C3F4A</color>
+</resources>
