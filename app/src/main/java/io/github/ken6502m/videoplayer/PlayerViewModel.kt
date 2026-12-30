@@ -20,7 +20,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -91,7 +93,13 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app), Player.Listener
     private var skips = 0
     private var exitHintAt = Long.MIN_VALUE / 2
 
-    val player: ExoPlayer = ExoPlayer.Builder(app)
+    /** 기기의 디코더를 먼저 쓰고, 지원하지 않는 형식(10비트 HEVC, DTS 등)만 FFmpeg 으로 재생한다. */
+    val player: ExoPlayer = ExoPlayer.Builder(
+        app,
+        NextRenderersFactory(app)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            .setEnableDecoderFallback(true),
+    )
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
             true,
@@ -165,6 +173,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app), Player.Listener
     fun togglePlay() = if (now?.playing == true) pause() else resume()
 
     fun pause() {
+        endScrub()
         player.pause()
         savePosition()
     }
@@ -186,6 +195,28 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app), Player.Listener
     fun seekTo(ms: Long) {
         player.seekTo(ms)
         position = ms
+    }
+
+    /** 화면을 드래그해서 장면을 찾는 동안의 시작 위치. 드래그 중이 아니면 null */
+    var scrubFrom by mutableStateOf<Long?>(null)
+        private set
+
+    fun startScrub() {
+        if (now?.duration?.let { it > 0 } != true) return
+        scrubFrom = player.currentPosition
+        player.isScrubbingModeEnabled = true // 재생을 멈추고 옮긴 자리의 장면만 빠르게 보여 준다.
+    }
+
+    /** 시작 위치에서 [ms] 만큼 떨어진 장면을 보여 준다. 끝까지 끌어도 다음 동영상으로 넘어가지는 않는다. */
+    fun scrubBy(ms: Long) {
+        val from = scrubFrom ?: return
+        seekTo((from + ms).coerceIn(0, (player.duration - 1000).coerceAtLeast(0)))
+    }
+
+    fun endScrub() {
+        if (scrubFrom == null) return
+        scrubFrom = null
+        player.isScrubbingModeEnabled = false
     }
 
     fun seekBy(ms: Long) {

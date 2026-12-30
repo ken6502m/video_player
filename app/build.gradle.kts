@@ -19,8 +19,9 @@ android {
         applicationId = "io.github.ken6502m.videoplayer"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "1.2"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     signingConfigs {
@@ -65,7 +66,9 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
-    implementation("androidx.media3:media3-exoplayer:1.8.0")
-    implementation("androidx.media3:media3-ui:1.8.0")
+    implementation("androidx.media3:media3-exoplayer:1.11.1")
+    implementation("androidx.media3:media3-ui:1.11.1")
+    // 기기에 없는 디코더를 대신하는 FFmpeg (GPL-3.0). 앞의 버전은 Media3 버전과 같아야 한다.
+    implementation("io.github.anilbeesetti:nextlib-media3ext:1.11.1-0.19.0")
     testImplementation("junit:junit:4.13.2")
 }

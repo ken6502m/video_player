@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -32,13 +33,16 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 
 private const val SKIP_MS = 10_000L
 private const val HIDE_AFTER_MS = 3000L
+/** 1dp 를 드래그했을 때 옮기는 시간. 가로 화면 전체가 1분 20초쯤 된다. */
+private const val SCRUB_MS_PER_DP = 100f
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
-/** 전체 화면 재생. 한 번 누르면 조작 버튼을 보이거나 숨기고, 왼쪽/오른쪽을 두 번 누르면 10초씩 옮긴다. */
+/** 전체 화면 재생. 한 번 누르면 조작 버튼을 보이거나 숨기고, 왼쪽/오른쪽을 두 번 누르면 10초씩, 좌우로 드래그하면 끈 만큼 옮긴다. */
 @Composable
 fun PlayerScreen(vm: PlayerViewModel, now: NowPlaying) {
     FullScreen(vm.portrait)
@@ -90,8 +94,30 @@ fun PlayerScreen(vm: PlayerViewModel, now: NowPlaying) {
                                 skipped = if (skipped * step > 0) skipped + step else step
                             },
                         )
+                    }.pointerInput(Unit) {
+                        var dragged = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = {
+                                dragged = 0f
+                                vm.startScrub()
+                            },
+                            onDragEnd = vm::endScrub,
+                            onDragCancel = vm::endScrub,
+                        ) { change, amount ->
+                            change.consume()
+                            dragged += amount
+                            vm.scrubBy((dragged / density * SCRUB_MS_PER_DP).toLong())
+                        }
                     }
                 )
+                vm.scrubFrom?.let { from ->
+                    val moved = vm.position - from
+                    Text(
+                        "${formatTime(vm.position)}\n${if (moved <= -1000) "-" else "+"}${formatTime(abs(moved))}",
+                        Modifier.align(Alignment.Center),
+                        style = OUTLINED.copy(fontSize = 28.sp, lineHeight = 36.sp),
+                    )
+                }
                 if (skipped != 0L) Text(
                     "%+d초".format(skipped / 1000),
                     Modifier.align(if (skipped < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 64.dp),
